@@ -1,6 +1,6 @@
 [package]
 name = "emmet-ls-rs"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 description = "Emmet (emmet.io) language server built on async-lsp"
 license = "MIT"
