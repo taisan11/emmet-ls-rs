@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use serde::Deserialize;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Config {
     /// Maps an editor language ID to an Emmet syntax, e.g. `{ "elixir": "html" }`.
     pub include_languages: HashMap<String, String>,
@@ -75,6 +75,22 @@ impl Default for Preferences {
 pub struct SyntaxProfile {
     /// `"html"` (`<br>`), `"xhtml"` (`<br />`), `"jsx"` (`<div />`).
     pub self_closing_style: Option<String>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            include_languages: HashMap::new(),
+            exclude_languages: HashSet::new(),
+            show_expanded_abbreviation: true,
+            show_abbreviation_suggestions: false,
+            show_suggestions_as_snippets: false,
+            preferences: Preferences::default(),
+            syntax_profiles: HashMap::new(),
+            variables: HashMap::new(),
+            extensions_path: Vec::new(),
+        }
+    }
 }
 
 impl Config {
@@ -193,4 +209,35 @@ struct RawConfig {
     syntax_profiles: Option<HashMap<String, SyntaxProfile>>,
     variables: Option<HashMap<String, String>>,
     extensions_path: Option<Vec<String>>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_enable_expanded_abbreviation() {
+        // Missing `initializationOptions` must behave like `{}` (not like a
+        // zeroed `Config`), otherwise no completions are returned at all.
+        let missing = Config::from_json(None);
+        let empty = Config::from_json(Some(serde_json::json!({})));
+        assert!(missing.show_expanded_abbreviation);
+        assert!(empty.show_expanded_abbreviation);
+        assert_eq!(
+            missing.preferences.css_int_unit,
+            empty.preferences.css_int_unit
+        );
+    }
+
+    #[test]
+    fn show_expanded_abbreviation_option() {
+        let never = Config::from_json(Some(
+            serde_json::json!({ "showExpandedAbbreviation": "never" }),
+        ));
+        assert!(!never.show_expanded_abbreviation);
+        let always = Config::from_json(Some(
+            serde_json::json!({ "showExpandedAbbreviation": "always" }),
+        ));
+        assert!(always.show_expanded_abbreviation);
+    }
 }
