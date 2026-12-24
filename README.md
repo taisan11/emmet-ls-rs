@@ -5,7 +5,8 @@
 [olrtg/emmet-language-server](https://github.com/olrtg/emmet-language-server) の設計・設定項目・カスタムリクエストを参考にしています。
 
 略語エンジン (HTML / JSX 展開、CSS 略語、lorem、エイリアス等) は外部依存なしの自前実装で、
-[emmetio/emmet](https://github.com/emmetio/emmet) の公式スニペットデータ (`src/snippets/*.json`、MIT ライセンス) を同梱してデータ駆動で動作します。
+[emmetio/emmet](https://github.com/emmetio/emmet) の公式スニペットデータ (`src/emmet/data/*.json`、MIT ライセンス) を同梱しています。
+このデータは `build.rs` で**ビルド時に Rust の静的テーブルへ変換**して埋め込むため、実行時の JSON パースや組み込みデータ用のヒープ確保はありません。
 
 ## 機能
 
@@ -176,14 +177,14 @@ nvim-emmet は `options = { text = 選択テキスト }` を送ってくるた�
 
 ## ベンチマーク
 
-計測環境: Apple M4 / 16 GiB RAM / macOS / rustc 1.100.1 (release ビルド、thin LTO + strip、バイナリ 1.4 MiB)。
+計測環境: Apple M4 / 16 GiB RAM / macOS / rustc 1.100.1 (release ビルド、thin LTO + strip、バイナリ 1.5 MiB)。
 再現: `cargo bench` (エンジン単体) と `python3 scripts/bench.py ./target/release/emmet-ls-rs` (LSP stdio 経由)。
 
 ### エンジン単体 (criterion, 中央値)
 
 | ケース | 時間 |
 | --- | --- |
-| `registry::builtin()` (スニペットデータ読込、初期化時 1 回) | 101 µs |
+| `registry::builtin()` (静的テーブル、JSON パースなし) | 226 ns |
 | markup `div` | 229 ns |
 | markup `ul>li.item$*3` | 1.01 µs |
 | markup `a:link` | 1.58 µs |
@@ -218,18 +219,19 @@ nvim-emmet は `options = { text = 選択テキスト }` を送ってくるた�
 | 段階 | RSS |
 | --- | --- |
 | 起動直後 (`initialize` 前) | 2.0 MiB |
-| `initialize` 後 (スニペットレジストリ読込込み) | 2.6 MiB |
-| 109 KiB のドキュメントを `didOpen` | 3.3 MiB |
-| 補完 2000 回 + 編集 5000 回後 | 4.5 MiB |
-| 946 KiB (20,000 行) のドキュメントを `didOpen` | 9.3 MiB |
-| ピーク (サンプリング) | 9.5 MiB |
+| `initialize` 後 (スニペットレジストリ読込込み) | 2.3 MiB |
+| 109 KiB のドキュメントを `didOpen` | 3.0 MiB |
+| 補完 2000 回 + 編集 5000 回後 | 4.3 MiB |
+| 946 KiB (20,000 行) のドキュメントを `didOpen` | 9.2 MiB |
+| ピーク (サンプリング) | 9.3 MiB |
 
 ### メモリ削減の工夫
 
-- スニペットレジストリは **`initialize` 時に一度だけ** 構築 (実データは約 60 KiB。JSON は中間ハッシュマップを介さず直接ペアとして読み込む)
+- 組み込みスニペットデータは **`build.rs` でビルド時に Rust の静的テーブルへ変換** (ソート済み `(key, value)` の `&'static str` 配列を二分探索)。実行時 JSON パース・ヒープ確保ゼロで、ユーザー拡張 (`snippets.json`) だけがヒープに載る
+- スニペットレジストリは **`initialize` 時に一度だけ** 構築
 - `textDocument/didOpen` / `didChange` は **生 JSON ツリーからドキュメントテキストをムーブ** (大きなドキュメントの余分なコピーを 1 枚削減)
 - 行インデックスは `u32` (946 KiB ドキュメントで 160 KiB → 80 KiB)、`<style>` タグの有無もインデックス構築時にキャッシュ
-- `tracing` / `tracing-subscriber` / omni-trait を依存から外し、release プロファイルに thin LTO + strip (バイナリ **3.4 → 1.4 MiB**)
+- `tracing` / `tracing-subscriber` / omni-trait を依存から外し、release プロファイルに thin LTO + strip (バイナリ **3.4 → 1.5 MiB**)
 - なお大きなドキュメントの `didOpen` 時の一時的上昇 (ドキュメントサイズの約 3 倍分) は async-lsp 本体のメッセージ解析 (受信バッファ + untagged enum の中間表現 + JSON ツリー) に由来し、サーバー側の永続使用量は テキスト + 行インデックス (ドキュメントサイズの約 1.1 倍) のみ
 
 `cargo run --release --example mem_probe` でレジストリ構築・JSON パス・展開の各段階の RSS を確認できます。
@@ -258,6 +260,7 @@ EMMET_LS_LOG=debug ./target/debug/emmet-ls-rs --stdio       # stderr にログ�
 ## 構成
 
 ```
+build.rs          スニペット JSON → Rust 静的テーブルのコード生成
 src/
   main.rs         async-lsp のメインループ (stdio バイナリ)
   lib.rs          ライブラリエントリ (ベンチ・テストから利用)
@@ -269,7 +272,7 @@ src/
     mod.rs        API / Syntax / Profile / ExpandOptions / CssOptions / wrap の行分配
     parser.rs     略語パーサ (木構造、${…} フィールド、boolean 属性、暗黙リピータ)
     expand.rs     マークアップ展開・フォーマット (スニペット解決・変数・フィールド・BEM・label)
-    snippets.rs   スニペットレジストリ (組み込み + ユーザー拡張のマージ + CSS インデックス)
+    snippets.rs   スニペットレジストリ (build.rs 生成の静的テーブル + ユーザー拡張のマージ)
     aliases.rs    タグ辞書 (void / inline / 暗黙タグ / lorem / ul+ 系)
     css.rs        CSS 略語展開 (プロパティ + 値代替 + 生スニペット)
     tests.rs      ユニットテスト

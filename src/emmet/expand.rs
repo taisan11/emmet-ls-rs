@@ -283,18 +283,18 @@ impl<'a> Renderer<'a> {
                 };
             }
             // Raw user snippet (literal output text).
-            if let Some(text) = self.registry.markup_snippets.get(&name) {
-                return Resolution::Raw(text.clone());
+            if let Some(text) = self.registry.markup_snippet(&name) {
+                return Resolution::Raw(text.to_string());
             }
             // Abbreviation alias from the registry.
-            if let Some(abbr) = self.registry.markup_abbreviations.get(&name).cloned()
-                && !self.resolving.contains(&abbr)
-                && let Ok(items) = super::parser::parse(&abbr)
+            if let Some(abbr) = self.registry.markup_abbreviation(&name)
+                && !self.resolving.iter().any(|s| s == abbr)
+                && let Ok(items) = super::parser::parse(abbr)
             {
                 let items = graft_user_mods(items, e);
                 return Resolution::Items {
                     items,
-                    abbr: Some(abbr),
+                    abbr: Some(abbr.to_string()),
                 };
             }
         }
@@ -322,10 +322,10 @@ impl<'a> Renderer<'a> {
                 {
                     return Some(p.tag);
                 }
-                if self.registry.markup_snippets.contains_key(&name) {
+                if self.registry.markup_snippet(&name).is_some() {
                     return None;
                 }
-                if let Some(abbr) = self.registry.markup_abbreviations.get(&name)
+                if let Some(abbr) = self.registry.markup_abbreviation(&name)
                     && let Ok(items) = super::parser::parse(abbr)
                 {
                     // Self-referential snippet (`option` → `option[value]`):
@@ -929,7 +929,7 @@ fn items_contain_input(registry: &Registry, items: &[Item]) -> bool {
 fn terminal_tag(registry: &Registry, name: &str) -> String {
     let mut cur = name.to_ascii_lowercase();
     for _ in 0..8 {
-        let Some(abbr) = registry.markup_abbreviations.get(&cur) else {
+        let Some(abbr) = registry.markup_abbreviation(&cur) else {
             break;
         };
         let Ok(items) = super::parser::parse(abbr) else {

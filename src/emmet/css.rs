@@ -54,20 +54,20 @@ pub fn expand(abbr: &str, snippet: bool, registry: &Registry, opts: &CssOptions)
     let (kw, value) = split_keyword(abbr, registry)?;
 
     // 1. Exact key match in the registry.
-    if let Some(entry) = registry.css_snippets.get(kw) {
+    if let Some(entry) = registry.css_snippet(kw) {
         return expand_entry(entry, value, snippet, registry, important, opts);
     }
 
     // 2. Exact property name (e.g. the user typed `margin-top` in full).
-    if let Some(key) = registry.css_properties.get(kw)
-        && let Some(entry) = registry.css_snippets.get(key)
+    if let Some(key) = registry.css_property_key(kw)
+        && let Some(entry) = registry.css_snippet(key)
     {
         return expand_entry(entry, value, snippet, registry, important, opts);
     }
 
     // 3. Fuzzy match over keys and property names.
     let mut candidates: Vec<&str> = registry.css_keys();
-    candidates.extend(registry.css_property_names.iter().map(String::as_str));
+    candidates.extend(registry.css_property_names());
     let mut best: Option<(u32, &str)> = None;
     for cand in candidates {
         if let Some(score) = fuzzy_score(kw, cand) {
@@ -78,15 +78,11 @@ pub fn expand(abbr: &str, snippet: bool, registry: &Registry, opts: &CssOptions)
         }
     }
     if let Some((_, cand)) = best {
-        let entry = registry
-            .css_snippets
-            .get(cand)
-            .or_else(|| {
-                registry
-                    .css_properties
-                    .get(cand)
-                    .and_then(|k| registry.css_snippets.get(k))
-            })?;
+        let entry = registry.css_snippet(cand).or_else(|| {
+            registry
+                .css_property_key(cand)
+                .and_then(|k| registry.css_snippet(k))
+        })?;
         return expand_entry(entry, value, snippet, registry, important, opts);
     }
 
@@ -142,7 +138,7 @@ fn expand_entry(
 /// Split an abbreviation into (keyword, value).
 fn split_keyword<'a>(abbr: &'a str, registry: &Registry) -> Option<(&'a str, Option<&'a str>)> {
     // A whole-abbreviation exact match (e.g. `@m`, `bd`, `cm`).
-    if registry.css_snippets.contains_key(abbr) {
+    if registry.css_snippet(abbr).is_some() {
         return Some((abbr, None));
     }
     // Explicit `:` separator, e.g. `d:ib`.
@@ -187,14 +183,14 @@ fn split_keyword<'a>(abbr: &'a str, registry: &Registry) -> Option<(&'a str, Opt
         None => {
             // Full property names take precedence over the `alias-value`
             // form (e.g. `z-index` must not split).
-            if registry.css_properties.contains_key(abbr) {
+            if registry.css_property_key(abbr).is_some() {
                 return Some((abbr, None));
             }
             // No explicit value: try `alias-value` form, e.g. `d-b`.
             if let Some(pos) = abbr.find('-') {
                 let kw = &abbr[..pos];
                 let value = &abbr[pos + 1..];
-                if !kw.is_empty() && !value.is_empty() && registry.css_snippets.contains_key(kw) {
+                if !kw.is_empty() && !value.is_empty() && registry.css_snippet(kw).is_some() {
                     return Some((kw, Some(value)));
                 }
             }

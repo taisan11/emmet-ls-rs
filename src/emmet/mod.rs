@@ -141,8 +141,8 @@ pub fn expand(
                     // Names that are not valid abbreviation syntax (e.g. `!`)
                     // may still be registry snippet keys.
                     let lower = abbr.to_ascii_lowercase();
-                    if registry.markup_abbreviations.contains_key(&lower)
-                        || registry.markup_snippets.contains_key(&lower)
+                    if registry.markup_abbreviation(&lower).is_some()
+                        || registry.markup_snippet(&lower).is_some()
                     {
                         vec![parser::Item::Elem(parser::Elem {
                             name: Some(abbr.to_string()),
@@ -204,8 +204,8 @@ pub fn looks_like_markup_abbrev(abbr: &str, registry: &Registry) -> bool {
     }
     aliases::KNOWN_TAGS.contains(&name.as_str())
         || aliases::lorem_count(&name).is_some()
-        || registry.markup_abbreviations.contains_key(&name)
-        || registry.markup_snippets.contains_key(&name)
+        || registry.markup_abbreviation(&name).is_some()
+        || registry.markup_snippet(&name).is_some()
 }
 
 #[cfg(test)]
