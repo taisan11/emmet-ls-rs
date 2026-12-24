@@ -68,3 +68,29 @@ jobs:
           files: emmet-ls-rs-${{ matrix.target }}.*
           fail_on_unmatched_files: true
           generate_release_notes: true
+
+  package-zed-extension:
+    name: package Zed extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Package Zed extension (Dev Extension)
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' zed/extension.toml | head -n1)"
+          test -n "$version"
+          git archive --format=tar.gz --prefix=emmet-ls-rs-zed/ \
+            -o "emmet-ls-rs-zed-${version}.tar.gz" HEAD:zed
+          git archive --format=zip --prefix=emmet-ls-rs-zed/ \
+            -o "emmet-ls-rs-zed-${version}.zip" HEAD:zed
+
+      - name: Upload to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            emmet-ls-rs-zed-*.tar.gz
+            emmet-ls-rs-zed-*.zip
+          fail_on_unmatched_files: true
+          generate_release_notes: true

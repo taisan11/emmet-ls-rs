@@ -60,9 +60,14 @@ vim.lsp.enable("emmet_ls_rs")
 拡張は GitHub Release (`taisan11/emmet-ls-rs`) の最新バイナリを自動ダウンロードして起動します
 (macOS / Linux の x86_64・aarch64、Windows x86_64)。
 
-- ローカル開発版として使う: コマンドパレットから `zed: install dev extension` を実行し、`zed/` ディレクトリを選択
-- Zed 拡張レジストリ公開後: Extensions から `Emmet LS RS` をインストール
-- `emmet-ls-rs` が `PATH` にある場合、または `lsp.emmet-ls-rs.binary.path` を指定した場合はそちらを優先
+Dev Extension として GitHub Release から配布しています:
+
+1. [Releases](https://github.com/taisan11/emmet-ls-rs/releases) から `emmet-ls-rs-zed-<version>.tar.gz`（または `.zip`）をダウンロードして展開
+2. Zed のコマンドパレットから `zed: install dev extension` を実行し、展開したディレクトリ（`extension.toml` がある場所）を選択
+3. リポジトリを clone している場合は `zed/` ディレクトリを直接選択してもOK
+
+Dev Extension はローカルで WASM にビルドされるため Rust が必要です（rustup 環境なら Zed が `wasm32-wasip2` を自動導入します）。
+`emmet-ls-rs` が `PATH` にある場合、または `lsp.emmet-ls-rs.binary.path` を指定した場合はそちらを優先します。
 
 設定は `settings.json` の `lsp.emmet-ls-rs` で行えます:
 
