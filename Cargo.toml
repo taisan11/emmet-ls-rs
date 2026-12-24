@@ -1,0 +1,40 @@
+[package]
+name = "emmet-ls-rs"
+version = "0.1.0"
+edition = "2024"
+description = "Emmet (emmet.io) language server built on async-lsp"
+license = "MIT"
+repository = "https://github.com/taisan11/emmet-ls-rs"
+keywords = ["emmet", "lsp", "language-server", "async-lsp"]
+
+[lib]
+name = "emmet_ls_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "emmet-ls-rs"
+path = "src/main.rs"
+
+[[bench]]
+name = "emmet_bench"
+harness = false
+
+[dependencies]
+async-lsp = { version = "0.2.4", default-features = false, features = ["tokio", "stdio", "client-monitor"] }
+tokio = { version = "1", features = ["macros", "rt", "time", "io-std", "io-util"] }
+tower = "0.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Non-unix platforms fall back to blocking stdio adapters.
+[target.'cfg(not(unix))'.dependencies]
+tokio-util = { version = "0.7", features = ["compat"] }
+
+[dev-dependencies]
+criterion = "0.5"
+
+[profile.release]
+# Smaller binary / fewer resident pages.
+lto = "thin"
+codegen-units = 1
+strip = true
