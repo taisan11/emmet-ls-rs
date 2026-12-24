@@ -56,12 +56,37 @@ vim.lsp.enable("emmet_ls_rs")
 
 ### Zed
 
+`zed/` に Zed 拡張 (`emmet-ls-rs-lsp`) を同梱しています。
+拡張は GitHub Release (`taisan11/emmet-ls-rs`) の最新バイナリを自動ダウンロードして起動します
+(macOS / Linux の x86_64・aarch64、Windows x86_64)。
+
+- ローカル開発版として使う: コマンドパレットから `zed: install dev extension` を実行し、`zed/` ディレクトリを選択
+- Zed 拡張レジストリ公開後: Extensions から `Emmet LS RS` をインストール
+- `emmet-ls-rs` が `PATH` にある場合、または `lsp.emmet-ls-rs.binary.path` を指定した場合はそちらを優先
+
+設定は `settings.json` の `lsp.emmet-ls-rs` で行えます:
+
 ```json
 {
   "lsp": {
     "emmet-ls-rs": {
-      "binary": { "path": "/path/to/emmet-ls-rs", "arguments": ["--stdio"] },
-      "initialization_options": { "showSuggestionsAsSnippets": true }
+      "initialization_options": {
+        "showSuggestionsAsSnippets": true,
+        "showAbbreviationSuggestions": true,
+        "preferences": { "bem.enabled": true }
+      }
+    }
+  }
+}
+```
+
+ローカルビルドのバイナリを使う場合:
+
+```json
+{
+  "lsp": {
+    "emmet-ls-rs": {
+      "binary": { "path": "/path/to/emmet-ls-rs", "arguments": ["--stdio"] }
     }
   }
 }
@@ -239,6 +264,10 @@ nvim-emmet は `options = { text = 選択テキスト }` を送ってくるた�
 主なパフォーマンス最適化: 位置変換を行開始インデックスの二分探索に変更 (20k 行ドキュメントでの補完が約 2.0 ms → 24 µs)、
 `<style>` 有無をドキュメント単位でキャッシュ、CSS のプロパティ/エイリアスを派生インデックス化 (`colo` 102 µs → 9.9 µs、`margin-top10` 10 µs → 0.28 µs)。
 
+## リリース
+
+`v*` タグを push すると GitHub Actions (`.github/workflows/release.yml`) が各プラットフォーム向けバイナリをビルドし、GitHub Release に添付します。Zed 拡張はこの最新リリースを自動取得するため、リリースごとに拡張を再ビルドする必要はありません。
+
 ## 既知の制限
 
 - マークアップの対応構文は HTML 系 + JSX プロファイルのみです (Pug / Slim / Haml の出力は未実装)。
@@ -250,6 +279,8 @@ nvim-emmet は `options = { text = 選択テキスト }` を送ってくるた�
 ```sh
 cargo test                              # ユニットテスト (エンジン / 抽出 / 位置計算 / スニペット / BEM / label)
 cargo clippy
+(cd zed && cargo clippy --locked --target wasm32-wasip2 -- -D warnings)  # Zed 拡張 (rustup target add wasm32-wasip2)
+(cd zed && cargo build --release --locked --target wasm32-wasip2)        # Zed 拡張のビルド
 cargo bench                             # criterion ベンチマーク (benches/emmet_bench.rs)
 cargo run --release --example mem_probe # メモリ内訳の確認 (レジストリ / JSON パス / 展開)
 python3 scripts/lsp_smoke.py ./target/release/emmet-ls-rs   # stdio 経由の E2E スモークテスト
@@ -284,4 +315,8 @@ examples/
 scripts/
   lsp_smoke.py    LSP E2E スモークテスト
   bench.py        LSP レイテンシ + メモリ使用量の計測
+zed/
+  extension.toml  Zed 拡張マニフェスト (言語サーバー登録)
+  src/lib.rs      GitHub Release からバイナリを取得して起動
+  Cargo.toml      Zed 拡張本体 (wasm32-wasip2)
 ```

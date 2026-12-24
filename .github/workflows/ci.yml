@@ -26,6 +26,17 @@ jobs:
       - name: Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
 
+      - name: Install wasm32-wasip2 target
+        run: rustup target add wasm32-wasip2
+
+      - name: Zed extension clippy
+        working-directory: zed
+        run: cargo clippy --locked --target wasm32-wasip2 -- -D warnings
+
+      - name: Build Zed extension
+        working-directory: zed
+        run: cargo build --release --locked --target wasm32-wasip2
+
       - name: LSP smoke test
         run: |
           cargo build --release --locked

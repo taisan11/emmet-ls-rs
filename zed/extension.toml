@@ -1,0 +1,62 @@
+id = "emmet-ls-rs-lsp"
+name = "Emmet LS RS"
+description = "Emmet abbreviations via the emmet-ls-rs language server"
+version = "0.2.0"
+schema_version = 1
+authors = ["taisan11"]
+repository = "https://github.com/taisan11/emmet-ls-rs"
+
+[language_servers.emmet-ls-rs]
+name = "emmet-ls-rs"
+languages = [
+    "Angular",
+    "Astro",
+    "Blade",
+    "CSS",
+    "Django",
+    "ERB",
+    "Elixir",
+    "HEEx",
+    "HTML",
+    "HTML+ERB",
+    "JavaScript",
+    "Jinja2",
+    "LESS",
+    "Liquid",
+    "Nunjucks",
+    "PHP",
+    "SCSS",
+    "Statamic Antlers",
+    "Svelte",
+    "TSX",
+    "Twig",
+    "Vue.js",
+]
+opt_in_languages = [
+    "ERB",
+    "Elixir",
+]
+
+[language_servers.emmet-ls-rs.language_ids]
+"Angular" = "angular"
+"Astro" = "astro"
+"Blade" = "blade"
+"CSS" = "css"
+"Django" = "html"
+"ERB" = "eruby"
+"Elixir" = "elixir"
+"HEEx" = "heex"
+"HTML" = "html"
+"HTML+ERB" = "eruby"
+"JavaScript" = "javascriptreact"
+"Jinja2" = "html"
+"LESS" = "less"
+"Liquid" = "html"
+"Nunjucks" = "html"
+"PHP" = "php"
+"SCSS" = "scss"
+"Statamic Antlers" = "html"
+"Svelte" = "svelte"
+"TSX" = "typescriptreact"
+"Twig" = "twig"
+"Vue.js" = "vue"

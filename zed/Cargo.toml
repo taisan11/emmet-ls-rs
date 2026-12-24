@@ -1,0 +1,14 @@
+[package]
+name = "emmet-ls-rs-zed"
+version = "0.2.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+zed_extension_api = "0.7.0"
+
+[workspace]

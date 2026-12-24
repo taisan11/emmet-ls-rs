@@ -1,3 +1,4 @@
 /target
+/zed/target
 __pycache__/
 *.pyc
