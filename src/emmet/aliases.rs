@@ -26,6 +26,24 @@ pub const KNOWN_TAGS: &[&str] = &[
     "tr", "track", "u", "ul", "var", "video", "wbr",
 ];
 
+/// Tags suggested as completions (matches emmet-helper's `htmlData.tags`
+/// plus `lorem`).
+pub const COMMON_TAGS: &[&str] = &[
+    "body", "head", "html", "address", "blockquote", "dd", "div", "section", "article", "aside",
+    "header", "footer", "nav", "menu", "dl", "dt", "fieldset", "form", "frame", "frameset", "h1",
+    "h2", "h3", "h4", "h5", "h6", "iframe", "noframes", "object", "ol", "p", "ul", "applet",
+    "center", "dir", "hr", "pre", "a", "abbr", "acronym", "area", "b", "base", "basefont", "bdo",
+    "big", "br", "button", "caption", "cite", "code", "col", "colgroup", "del", "dfn", "em",
+    "font", "i", "img", "input", "ins", "isindex", "kbd", "label", "legend", "li", "link", "map",
+    "meta", "noscript", "optgroup", "option", "param", "q", "s", "samp", "script", "select",
+    "small", "span", "strike", "strong", "style", "sub", "sup", "table", "tbody", "td",
+    "textarea", "tfoot", "th", "thead", "title", "tr", "tt", "u", "var", "canvas", "main",
+    "figure", "plaintext", "figcaption", "hgroup", "details", "summary", "audio", "bdi", "data",
+    "datalist", "dialog", "embed", "mark", "math", "meter", "output", "picture", "portal",
+    "progress", "rp", "rt", "ruby", "search", "slot", "source", "template", "time", "track",
+    "video", "wbr", "lorem",
+];
+
 /// Implicit child tag for a given parent (used for `ul>.item` etc.).
 /// Follows emmet.io's `implicit-tag.ts`.
 pub fn implicit_child(parent: &str) -> Option<&'static str> {

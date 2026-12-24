@@ -304,12 +304,9 @@ impl Backend {
         let abbr_start = line_start + extracted.start;
         let abbr_end = line_start + extracted.end;
 
-        // Indentation: leading whitespace of the current line.
-        let line_prefix = &doc.text[line_start..abbr_start];
-        let indent_end = line_prefix
-            .find(|c: char| !c.is_whitespace())
-            .unwrap_or(line_prefix.len());
-        let opts = self.config.expand_options(&line_prefix[..indent_end]);
+        // Completion snippets use relative indentation; the editor applies the
+        // current line's indentation itself (matching emmet-language-server).
+        let opts = self.config.expand_options("");
 
         let range = lsp::Range {
             start: doc.position_at(abbr_start),
@@ -336,14 +333,15 @@ impl Backend {
                         .unwrap_or_default();
                 items.push(completion_item(&abbr, &snippet, &plain, kind, range));
             }
-        }
 
-        if self.config.show_abbreviation_suggestions {
             match syntax {
                 Syntax::Markup { .. } => {
                     items.extend(self.markup_suggestions(&abbr, syntax, &opts, range, kind))
                 }
-                Syntax::Css => items.extend(self.css_suggestions(&abbr, &opts, range, kind)),
+                Syntax::Css if self.config.show_abbreviation_suggestions => {
+                    items.extend(self.css_suggestions(&abbr, &opts, range, kind))
+                }
+                Syntax::Css => {}
             }
         }
 
@@ -361,26 +359,50 @@ impl Backend {
         range: lsp::Range,
         kind: CompletionItemKind,
     ) -> Vec<CompletionItem> {
-        let lower = abbr.to_ascii_lowercase();
-        if lower.len() < 2
-            || !lower
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '+'))
-        {
+        let prefix = suggestion_prefix(abbr);
+        if prefix.is_empty() {
             return Vec::new();
         }
-        self.registry
-            .markup_keys()
-            .into_iter()
-            .filter(|k| k.starts_with(&lower) && *k != lower)
-            .filter_map(|key| {
-                let snippet = emmet::expand(key, syntax, opts, true, &self.registry, None)?;
-                let plain =
-                    emmet::expand(key, syntax, opts, false, &self.registry, None).unwrap_or_default();
-                Some(completion_item(key, &snippet, &plain, kind, range))
-            })
-            .take(25)
-            .collect()
+        let lower_prefix = prefix.to_ascii_lowercase();
+        let mut items = Vec::new();
+        let mut seen: Vec<String> = Vec::new();
+
+        let mut add = |key: &str| {
+            if !key.starts_with(&lower_prefix) || key == lower_prefix || seen.iter().any(|s| s == key)
+            {
+                return;
+            }
+            let suffix = &key[prefix.len()..];
+            let current = format!("{abbr}{suffix}");
+            let Some(snippet) = emmet::expand(&current, syntax, opts, true, &self.registry, None)
+            else {
+                return;
+            };
+            let plain = emmet::expand(&current, syntax, opts, false, &self.registry, None)
+                .unwrap_or_default();
+            let label = format!("{prefix}{suffix}");
+            seen.push(key.to_string());
+            items.push(completion_item(&label, &snippet, &plain, kind, range));
+        };
+
+        // Common HTML tags are always suggested (like emmet-helper).
+        for key in emmet::aliases::COMMON_TAGS {
+            add(key);
+        }
+
+        // Matching snippet aliases are only shown with
+        // `showAbbreviationSuggestions`.
+        if self.config.show_abbreviation_suggestions {
+            for key in self.registry.markup_keys() {
+                if emmet::aliases::COMMON_TAGS.contains(&key) {
+                    continue;
+                }
+                add(key);
+            }
+        }
+
+        items.truncate(25);
+        items
     }
 
     fn css_suggestions(
@@ -446,6 +468,23 @@ impl Backend {
     }
 }
 
+/// The part of the abbreviation tag suggestions are matched against: the
+/// trailing tag after `>` / `+` (e.g. `div>d` → `d`), or the whole
+/// abbreviation otherwise.
+fn suggestion_prefix(abbr: &str) -> &str {
+    if let Some(i) = abbr.rfind(['>', '+']) {
+        let suffix = &abbr[i + 1..];
+        if !suffix.is_empty()
+            && suffix
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '-'))
+        {
+            return suffix;
+        }
+    }
+    abbr
+}
+
 fn completion_item(
     label: &str,
     snippet: &str,
@@ -468,5 +507,74 @@ fn completion_item(
             .into(),
         ),
         ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn backend(text: &str) -> Backend {
+        let mut documents = Documents::default();
+        documents.did_open_parts(
+            Url::parse("file:///tmp/test.html").unwrap(),
+            "html".to_string(),
+            1,
+            text.to_string(),
+        );
+        Backend {
+            documents,
+            config: Config::default(),
+            registry: Registry::builtin(),
+        }
+    }
+
+    fn complete(backend: &Backend, line: u32, character: u32) -> Vec<CompletionItem> {
+        let params: CompletionParams = serde_json::from_value(json!({
+            "textDocument": { "uri": "file:///tmp/test.html" },
+            "position": { "line": line, "character": character }
+        }))
+        .unwrap();
+        match backend.completion(params).unwrap() {
+            lsp::CompletionResponse::List(list) => list.items,
+            lsp::CompletionResponse::Array(items) => items,
+        }
+    }
+
+    #[test]
+    fn suggests_common_html_tags() {
+        let b = backend("d");
+        let items = complete(&b, 0, 1);
+        let labels: Vec<&str> = items.iter().map(|i| i.label.as_str()).collect();
+        assert!(labels.contains(&"div"), "{labels:?}");
+        assert!(!labels.contains(&"doc"), "{labels:?}");
+    }
+
+    #[test]
+    fn abbreviation_suggestions_are_opt_in() {
+        let mut b = backend("d");
+        b.config.show_abbreviation_suggestions = true;
+        let items = complete(&b, 0, 1);
+        let labels: Vec<&str> = items.iter().map(|i| i.label.as_str()).collect();
+        assert!(labels.contains(&"doc"), "{labels:?}");
+    }
+
+    #[test]
+    fn completion_snippets_use_relative_indentation() {
+        let b = backend("    div>p");
+        let items = complete(&b, 0, 9);
+        let lsp::CompletionTextEdit::Edit(edit) = items[0].text_edit.clone().unwrap() else {
+            panic!("expected a plain text edit");
+        };
+        assert_eq!(edit.new_text, "<div>\n\t<p>$0</p>\n</div>");
+    }
+
+    #[test]
+    fn suggestion_prefix_uses_trailing_tag() {
+        assert_eq!(suggestion_prefix("d"), "d");
+        assert_eq!(suggestion_prefix("div>d"), "d");
+        assert_eq!(suggestion_prefix("ul>li.x"), "ul>li.x");
+        assert_eq!(suggestion_prefix("div>"), "div>");
     }
 }
